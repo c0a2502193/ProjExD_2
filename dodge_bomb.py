@@ -121,8 +121,27 @@ def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
     引数 tmr: 経過フレーム数
     戻り値: 加速後の移動量リスト [acc_dx, acc_dy]
     """
-    acc = 1.0 + min(tmr // 250, 15) * 0.5  # 5秒ごとに加速し、最大8.5倍まで速くなる
+    acc = 1.0 + min(tmr // 250, 15) * 0.5
     return [sum_mv[0] * acc, sum_mv[1] * acc]
+
+
+def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list:
+    """
+    こうかとんから離れたランダムな位置に新しい爆弾のデータを生成して返す
+    引数 bb_img: 初期の爆弾Surface
+    引数 kk_rct: こうかとんRect（出現位置が重ならないようにするため）
+    戻り値: [爆弾Rect, vx, vy] のリスト
+    """
+    bb_rct = bb_img.get_rect()
+    while True:
+        bb_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
+        dx = kk_rct.centerx - bb_rct.centerx
+        dy = kk_rct.centery - bb_rct.centery
+        if math.sqrt(dx**2 + dy**2) >= 300:  # いきなり当たらないよう300px以上離す
+            break
+    vx = random.choice([-5.0, +5.0])
+    vy = random.choice([-5.0, +5.0])
+    return [bb_rct, vx, vy]
 
 
 def main():
@@ -135,10 +154,7 @@ def main():
     kk_rct.center = 300, 200
 
     bb_imgs, bb_accs = init_bb_imgs()
-    bb_img = bb_imgs[0]
-    bb_rct = bb_img.get_rect()
-    bb_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
-    vx, vy = +5, +5
+    bombs = [create_bomb(bb_imgs[0], kk_rct)]  # 爆弾リスト [bb_rct, vx, vy]
 
     clock = pg.time.Clock()
     tmr = 0
@@ -146,10 +162,11 @@ def main():
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
-        if kk_rct.colliderect(bb_rct):
-            gameover(screen)
-            return
         screen.blit(bg_img, [0, 0])
+
+        # 5秒（250フレーム）ごとに爆弾を1個追加（最大6個まで）
+        if tmr > 0 and tmr % 250 == 0 and len(bombs) < 6:
+            bombs.append(create_bomb(bb_imgs[0], kk_rct))
 
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
@@ -164,19 +181,27 @@ def main():
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
-        vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
-        avx = vx * bb_accs[min(tmr // 500, 9)]
-        avy = vy * bb_accs[min(tmr // 500, 9)]
-        bb_img = bb_imgs[min(tmr // 500, 9)]
-        bb_rct.width = bb_img.get_rect().width
-        bb_rct.height = bb_img.get_rect().height
-        bb_rct.move_ip(avx, avy)
-        yoko, tate = check_bound(bb_rct)
-        if not yoko:
-            vx *= -1
-        if not tate:
-            vy *= -1
-        screen.blit(bb_img, bb_rct)
+        # すべての爆弾を移動・描画・衝突判定する
+        idx = min(tmr // 500, 9)
+        bb_img = bb_imgs[idx]
+        for bomb in bombs:
+            bb_rct, vx, vy = bomb
+            if kk_rct.colliderect(bb_rct):
+                gameover(screen)
+                return
+            vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
+            avx = vx * bb_accs[idx]
+            avy = vy * bb_accs[idx]
+            bb_rct.width = bb_img.get_rect().width
+            bb_rct.height = bb_img.get_rect().height
+            bb_rct.move_ip(avx, avy)
+            yoko, tate = check_bound(bb_rct)
+            if not yoko:
+                vx *= -1
+            if not tate:
+                vy *= -1
+            bomb[1], bomb[2] = vx, vy
+            screen.blit(bb_img, bb_rct)
 
         pg.display.update()
         tmr += 1
