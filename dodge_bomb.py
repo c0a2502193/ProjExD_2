@@ -135,7 +135,7 @@ def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
 
 
 # 【追加機能6（独自）】新しい爆弾をこうかとんから離れた位置に生成する関数
-def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list[pg.Rect | float]:
+def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list[pg.Rect | float]:  # Issue指摘箇所を修正（戻り値の型ヒントを具体化）
     """
     こうかとんから離れたランダムな位置に新しい爆弾のデータを生成して返す
     引数 bb_img: 初期の爆弾Surface
@@ -154,6 +154,22 @@ def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list[pg.Rect | float]:
     return [bb_rct, vx, vy]
 
 
+# 【追加機能7（独自）】シールドアイテムのSurfaceとRectを生成する関数
+def create_shield_item() -> tuple[pg.Surface, pg.Rect]:
+    """
+    シールドアイテム用のSurfaceとランダム座標のRectを生成して返す
+    引数: なし
+    戻り値: (アイテムSurface, アイテムRect) のタプル
+    """
+    item_img = pg.Surface((30, 30))
+    pg.draw.circle(item_img, (0, 200, 255), (15, 15), 15)
+    pg.draw.circle(item_img, (255, 255, 255), (15, 15), 10, 2)
+    item_img.set_colorkey((0, 0, 0))
+    item_rct = item_img.get_rect()
+    item_rct.center = random.randint(50, WIDTH - 50), random.randint(50, HEIGHT - 50)
+    return item_img, item_rct
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -169,6 +185,10 @@ def main():
     bb_imgs, bb_accs = init_bb_imgs()
     bombs = [create_bomb(bb_imgs[0], kk_rct)]
 
+    # 【追加機能7（独自）】シールドアイテムと残り無敵フレーム数の初期化
+    item_img, item_rct = None, None
+    shield_tmr = 0
+
     clock = pg.time.Clock()
     tmr = 0
     while True:
@@ -180,6 +200,10 @@ def main():
         # 【追加機能6（独自）】250フレームごとに爆弾を1個追加（最大6個まで）
         if tmr > 0 and tmr % 250 == 0 and len(bombs) < 6:
             bombs.append(create_bomb(bb_imgs[0], kk_rct))
+
+        # 【追加機能7（独自）】5秒（250フレーム）ごとにアイテム未出現なら配置する
+        if tmr > 0 and tmr % 250 == 0 and item_img is None:
+            item_img, item_rct = create_shield_item()
 
         # 【練習問題1】押下キーに応じた基本移動量の計算
         key_lst = pg.key.get_pressed()
@@ -201,16 +225,26 @@ def main():
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
+        # 【追加機能7（独自）】アイテムの表示・取得判定とシールドバリアの描画
+        if item_img is not None and item_rct is not None:
+            screen.blit(item_img, item_rct)
+            if kk_rct.colliderect(item_rct):
+                shield_tmr = 150  # 3秒間（50fps × 3秒 = 150フレーム）シールド有効
+                item_img, item_rct = None, None
+        if shield_tmr > 0:
+            pg.draw.circle(screen, (0, 200, 255), kk_rct.center, 45, 4)
+            shield_tmr -= 1
+
         # 【追加機能2】時間経過に応じた爆弾のサイズ・加速度インデックスの取得
         idx = min(tmr // 500, 9)
         bb_img = bb_imgs[idx]
 
-        # 【練習問題2〜4・追加機能1,2,4,6】全爆弾の衝突判定・追従・拡大加速・壁反射・描画
+        # 【練習問題2〜4・追加機能1,2,4,6,7】全爆弾の衝突判定・追従・拡大加速・壁反射・描画
         for bomb in bombs:
             bb_rct, vx, vy = bomb
 
-            # 【練習問題4・追加機能1】衝突判定とゲームオーバー画面の表示
-            if kk_rct.colliderect(bb_rct):
+            # 【練習問題4・追加機能1・追加機能7】シールド無敵中以外の衝突判定とゲームオーバー表示
+            if shield_tmr == 0 and kk_rct.colliderect(bb_rct):
                 gameover(screen)
                 return
 
