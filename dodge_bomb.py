@@ -121,7 +121,7 @@ def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
     引数 tmr: 経過フレーム数
     戻り値: 加速後の移動量リスト [acc_dx, acc_dy]
     """
-    acc = 1.0 + min(tmr // 500, 9) * 0.2  # 500フレームごとに1.0倍〜最大2.8倍まで加速
+    acc = 1.0 + min(tmr // 250, 15) * 0.5  # 5秒ごとに加速し、最大8.5倍まで速くなる
     return [sum_mv[0] * acc, sum_mv[1] * acc]
 
 
