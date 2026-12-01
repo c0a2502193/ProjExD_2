@@ -114,6 +114,17 @@ def calc_orientation(
     return vx, vy
 
 
+def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
+    """
+    経過時間に応じてこうかとんの移動量を加速させて返す
+    引数 sum_mv: 基本移動量リスト [dx, dy]
+    引数 tmr: 経過フレーム数
+    戻り値: 加速後の移動量リスト [acc_dx, acc_dy]
+    """
+    acc = 1.0 + min(tmr // 500, 9) * 0.2  # 500フレームごとに1.0倍〜最大2.8倍まで加速
+    return [sum_mv[0] * acc, sum_mv[1] * acc]
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -146,9 +157,10 @@ def main():
             if key_lst[key]:
                 sum_mv[0] += tpl[0]
                 sum_mv[1] += tpl[1]
-        kk_rct.move_ip(sum_mv)
+        acc_mv = calc_kk_move(sum_mv, tmr)
+        kk_rct.move_ip(acc_mv)
         if check_bound(kk_rct) != (True, True):
-            kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
+            kk_rct.move_ip(-acc_mv[0], -acc_mv[1])
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
