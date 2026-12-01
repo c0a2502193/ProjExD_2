@@ -1,3 +1,4 @@
+import math
 import os
 import random
 import sys
@@ -92,6 +93,27 @@ def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     }
 
 
+def calc_orientation(
+    org: pg.Rect, dst: pg.Rect, current_xy: tuple[float, float]
+) -> tuple[float, float]:
+    """
+    orgから見てdstがある方向への正規化された方向ベクトルを返す
+    距離が300未満の場合は慣性としてcurrent_xyをそのまま返す
+    引数 org: 爆弾Rect
+    引数 dst: こうかとんRect
+    引数 current_xy: 現在の速度ベクトルタプル
+    戻り値: 移動すべき方向ベクトルタプル (vx, vy)
+    """
+    dx = dst.centerx - org.centerx
+    dy = dst.centery - org.centery
+    norm = math.sqrt(dx**2 + dy**2)
+    if norm < 300:
+        return current_xy
+    vx = dx / norm * math.sqrt(50)
+    vy = dy / norm * math.sqrt(50)
+    return vx, vy
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
@@ -130,6 +152,7 @@ def main():
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
+        vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
         avx = vx * bb_accs[min(tmr // 500, 9)]
         avy = vy * bb_accs[min(tmr // 500, 9)]
         bb_img = bb_imgs[min(tmr // 500, 9)]
