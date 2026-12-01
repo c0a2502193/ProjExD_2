@@ -1,5 +1,4 @@
-import math
-import os
+# 重複したコードの修正
 import math
 import os
 import random
