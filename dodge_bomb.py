@@ -81,7 +81,7 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
 # 【追加機能3】飛ぶ方向に従ってこうかとん画像を切り替えるための辞書生成関数
 def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     """
-    移動量タプルと対応する画像Surfaceの辞書を返す
+    移動量タプルに対応する画像Surfaceの辞書を返す
     引数: なし
     戻り値: キーが移動量タプル、値がrotozoomしたSurfaceの辞書
     """
@@ -135,7 +135,7 @@ def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
 
 
 # 【追加機能6（独自）】新しい爆弾をこうかとんから離れた位置に生成する関数
-def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list:
+def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list[pg.Rect | float]:
     """
     こうかとんから離れたランダムな位置に新しい爆弾のデータを生成して返す
     引数 bb_img: 初期の爆弾Surface
