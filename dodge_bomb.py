@@ -1,5 +1,7 @@
 import math
 import os
+import math
+import os
 import random
 import sys
 import time
@@ -7,6 +9,8 @@ import pygame as pg
 
 
 WIDTH, HEIGHT = 1100, 650
+
+# 【練習問題1】押下キーと移動量の対応関係を表す辞書DELTAの定義
 DELTA = {
     pg.K_UP: (0, -5),
     pg.K_DOWN: (0, +5),
@@ -16,6 +20,7 @@ DELTA = {
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
 
+# 【練習問題3】画面内or画面外の判定を行う関数
 def check_bound(obj_rct: pg.Rect) -> tuple[bool, bool]:
     """
     オブジェクトが画面内か画面外かを判定し、真理値タプルを返す
@@ -30,6 +35,7 @@ def check_bound(obj_rct: pg.Rect) -> tuple[bool, bool]:
     return yoko, tate
 
 
+# 【追加機能1】ゲームオーバー画面（ブラックアウト・泣きこうかとん・文字表示）の関数
 def gameover(screen: pg.Surface) -> None:
     """
     ゲームオーバー画面（ブラックアウト、泣きこうかとん、Game Over文字）を5秒間表示する
@@ -56,6 +62,7 @@ def gameover(screen: pg.Surface) -> None:
     time.sleep(5)
 
 
+# 【追加機能2】時間経過で爆弾が拡大・加速するためのリスト生成関数
 def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
     """
     サイズの異なる爆弾Surfaceのリストと加速度のリストを生成して返す
@@ -72,6 +79,7 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
     return bb_imgs, bb_accs
 
 
+# 【追加機能3】飛ぶ方向に従ってこうかとん画像を切り替えるための辞書生成関数
 def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     """
     移動量タプルと対応する画像Surfaceの辞書を返す
@@ -93,6 +101,7 @@ def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     }
 
 
+# 【追加機能4】追従型爆弾の移動方向ベクトルを計算する関数
 def calc_orientation(
     org: pg.Rect, dst: pg.Rect, current_xy: tuple[float, float]
 ) -> tuple[float, float]:
@@ -114,6 +123,7 @@ def calc_orientation(
     return vx, vy
 
 
+# 【追加機能5（独自）】時間経過に応じてこうかとんの移動速度を加速させる関数
 def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
     """
     経過時間に応じてこうかとんの移動量を加速させて返す
@@ -125,6 +135,7 @@ def calc_kk_move(sum_mv: list[int], tmr: int) -> list[float]:
     return [sum_mv[0] * acc, sum_mv[1] * acc]
 
 
+# 【追加機能6（独自）】新しい爆弾をこうかとんから離れた位置に生成する関数
 def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list:
     """
     こうかとんから離れたランダムな位置に新しい爆弾のデータを生成して返す
@@ -137,7 +148,7 @@ def create_bomb(bb_img: pg.Surface, kk_rct: pg.Rect) -> list:
         bb_rct.center = random.randint(0, WIDTH), random.randint(0, HEIGHT)
         dx = kk_rct.centerx - bb_rct.centerx
         dy = kk_rct.centery - bb_rct.centery
-        if math.sqrt(dx**2 + dy**2) >= 300:  # いきなり当たらないよう300px以上離す
+        if math.sqrt(dx**2 + dy**2) >= 300:
             break
     vx = random.choice([-5.0, +5.0])
     vy = random.choice([-5.0, +5.0])
@@ -148,13 +159,16 @@ def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")
+
+    # 【追加機能3】方向別こうかとん画像辞書の取得
     kk_imgs = get_kk_imgs()
     kk_img = kk_imgs[(0, 0)]
     kk_rct = kk_img.get_rect()
     kk_rct.center = 300, 200
 
+    # 【練習問題2・追加機能2・追加機能6】拡大爆弾リストの準備と初期爆弾の生成
     bb_imgs, bb_accs = init_bb_imgs()
-    bombs = [create_bomb(bb_imgs[0], kk_rct)]  # 爆弾リスト [bb_rct, vx, vy]
+    bombs = [create_bomb(bb_imgs[0], kk_rct)]
 
     clock = pg.time.Clock()
     tmr = 0
@@ -164,36 +178,53 @@ def main():
                 return
         screen.blit(bg_img, [0, 0])
 
-        # 5秒（250フレーム）ごとに爆弾を1個追加（最大6個まで）
+        # 【追加機能6（独自）】250フレームごとに爆弾を1個追加（最大6個まで）
         if tmr > 0 and tmr % 250 == 0 and len(bombs) < 6:
             bombs.append(create_bomb(bb_imgs[0], kk_rct))
 
+        # 【練習問題1】押下キーに応じた基本移動量の計算
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
         for key, tpl in DELTA.items():
             if key_lst[key]:
                 sum_mv[0] += tpl[0]
                 sum_mv[1] += tpl[1]
+
+        # 【追加機能5（独自）】こうかとんの移動速度を時間経過で加速
         acc_mv = calc_kk_move(sum_mv, tmr)
         kk_rct.move_ip(acc_mv)
+
+        # 【練習問題3】こうかとんが画面外に出たら元の位置に戻す
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-acc_mv[0], -acc_mv[1])
+
+        # 【追加機能3】飛ぶ方向に応じたこうかとん画像の切り替え
         kk_img = kk_imgs[tuple(sum_mv)]
         screen.blit(kk_img, kk_rct)
 
-        # すべての爆弾を移動・描画・衝突判定する
+        # 【追加機能2】時間経過に応じた爆弾のサイズ・加速度インデックスの取得
         idx = min(tmr // 500, 9)
         bb_img = bb_imgs[idx]
+
+        # 【練習問題2〜4・追加機能1,2,4,6】全爆弾の衝突判定・追従・拡大加速・壁反射・描画
         for bomb in bombs:
             bb_rct, vx, vy = bomb
+
+            # 【練習問題4・追加機能1】衝突判定とゲームオーバー画面の表示
             if kk_rct.colliderect(bb_rct):
                 gameover(screen)
                 return
+
+            # 【追加機能4】こうかとんへの追従方向計算
             vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
+
+            # 【追加機能2】時間経過による爆弾の拡大と加速の適用
             avx = vx * bb_accs[idx]
             avy = vy * bb_accs[idx]
             bb_rct.width = bb_img.get_rect().width
             bb_rct.height = bb_img.get_rect().height
+
+            # 【練習問題2・3】爆弾の移動と画面端での反射
             bb_rct.move_ip(avx, avy)
             yoko, tate = check_bound(bb_rct)
             if not yoko:
